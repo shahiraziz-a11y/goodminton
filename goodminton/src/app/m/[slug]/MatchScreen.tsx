@@ -30,6 +30,7 @@ export function MatchScreen({ m, link, started }: { m: MatchView; link: string; 
   const [adding, setAdding] = useState(false)
   const [mySpot, setMySpot] = useState(false)
   const [logCourt, setLogCourt] = useState<number | null>(null)
+  const [noShow, setNoShow] = useState<{ id: string; first: string } | null>(null)
   // The clock, so "+ Log result" appears when the match starts even if the page was opened earlier.
   const [clock, setClock] = useState(0)
   useEffect(() => {
@@ -79,7 +80,8 @@ export function MatchScreen({ m, link, started }: { m: MatchView; link: string; 
   const info = (c: number | undefined) => m.court_info?.find(x => x.court === c)
   const nBooked = m.court_info?.filter(x => x.booked).length ?? 0
   const canAdd = conf && !m.past
-  const canRemove = (id: string) => !m.past && id !== m.organiser.id && (isOrg || m.added_by[id] === m.viewer.id)
+  // After the match only the organiser can remove someone (a no-show), and decides about their share.
+  const canRemove = (id: string) => id !== m.organiser.id && (m.past ? isOrg : isOrg || m.added_by[id] === m.viewer.id)
   // Not in the match yet: tap an open spot to join on that court.
   const canClaim = outsider && open && !full
   const join = (court?: number) => rpc<{ status: string; filled: boolean; position?: number }>('join_match', { p_match: m.id, p_court: court ?? null }, r => {
@@ -147,6 +149,7 @@ export function MatchScreen({ m, link, started }: { m: MatchView; link: string; 
   const finalLine = `Final: ${m.confirmed_count} players · ${cn} court${cn === 1 ? '' : 's'}`
 
   function remove(id: string, first: string, courtBooked = false) {
+    if (m.past) return setNoShow({ id, first })
     if (!confirm(`Remove ${first} from this match?${courtBooked ? ` Their court is booked: if nobody takes the spot, ${first} still owes their share.` : ''}`)) return
     rpc<{ promoted: string | null; still_owes: boolean }>('remove_player', { p_match: m.id, p_user: id }, r =>
       flash([`${first} removed`, r.still_owes ? 'still owes their share' : '', r.promoted ? `${r.promoted.split(' ')[0]} promoted` : ''].filter(Boolean).join(' · ')))
@@ -467,6 +470,20 @@ export function MatchScreen({ m, link, started }: { m: MatchView; link: string; 
 
       {conf && <BookSheet court={booking} onClose={() => setBooking(null)} m={m} rpc={rpc} count={courts.find(c => c.court === booking)?.count ?? 0} />}
       {isOrg && <EditSheet open={editing} onClose={() => setEditing(false)} m={m} rpc={rpc} />}
+      <Sheet open={!!noShow} onClose={() => setNoShow(null)} title={`Remove ${noShow?.first ?? ''}?`} subtitle="Didn't turn up?">
+        {noShow && (
+          <div className="stack" style={{ gap: 10 }}>
+            <button className="btn" disabled={busy} onClick={() => {
+              const p = noShow; setNoShow(null)
+              rpc<{ sharing: number }>('remove_after_match', { p_match: m.id, p_user: p.id, p_waive: true }, r => flash(`${p.first} removed · share waived · split by ${r.sharing}`))
+            }}>Remove and waive their share</button>
+            <button className="btn-2" disabled={busy} style={{ height: 48 }} onClick={() => {
+              const p = noShow; setNoShow(null)
+              rpc('remove_after_match', { p_match: m.id, p_user: p.id, p_waive: false }, () => flash(`${p.first} removed · still owes their share`))
+            }}>Remove, they still pay</button>
+          </div>
+        )}
+      </Sheet>
       <Sheet open={!!lettingIn} onClose={() => setLettingIn(null)} title={`Let ${lettingIn?.first ?? ''} in`} subtitle="As an extra: they rotate in and share the cost. Up to 2 extra per court.">
         {extraCourts.map(c => (
           <button key={c} className="btn-2" disabled={busy} onClick={() => lettingIn && letIn(lettingIn.id, lettingIn.first, c)}>
