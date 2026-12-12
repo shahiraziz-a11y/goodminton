@@ -418,6 +418,20 @@ export function MatchScreen({ m, link, started }: { m: MatchView; link: string; 
           </>
         )}
 
+        {isOrg && begun && nBooked >= 1 && nBooked < nCourts && (
+          // Planned more courts than were booked, and everyone squeezed on: shrink to the booked ones.
+          <div className="card stack" style={{ padding: 20, gap: 10 }}>
+            <div className="stack" style={{ gap: 3 }}>
+              <span className="eyebrow">Only {nBooked} of {nCourts} courts booked</span>
+              <span style={{ fontSize: 13, color: '#6B6B66', lineHeight: 1.4 }}>Everyone played anyway? Split the cost among all {m.players.filter(isVisible).length}.</span>
+            </div>
+            <button className="btn-2" disabled={busy} style={{ height: 46 }} onClick={() => {
+              if (!confirm(`Make this a ${nBooked}-court match? Everyone stays in and shares the court cost.`)) return
+              rpc<{ sharing: number }>('play_on_booked_courts', { p_match: m.id }, r => flash(`Cost now shared by ${r.sharing}`))
+            }}>Played on {nBooked} court{nBooked > 1 ? 's' : ''}</button>
+          </div>
+        )}
+
         {m.games.length > 0 && <Results m={m} link={link} dateLabel={L.dateLabel} canRemove={(g) => isOrg || g.created_by === m.viewer.id} rpc={rpc} busy={busy}
           onEdit={g => setEditGame({ id: g.id, a: g.a.map(p => person(p.id, p.full_name)), b: g.b.map(p => person(p.id, p.full_name)), winner: g.winner, score_a: g.score_a, score_b: g.score_b })} />}
 

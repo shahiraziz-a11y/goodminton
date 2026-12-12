@@ -37,6 +37,7 @@ psql -X -q -v ON_ERROR_STOP=1 "$@" -d "$DB" -f peg_board.sql
 psql -X -q -v ON_ERROR_STOP=1 "$@" -d "$DB" -f insights.sql
 psql -X -q -v ON_ERROR_STOP=1 "$@" -d "$DB" -f public_groups.sql
 psql -X -q -v ON_ERROR_STOP=1 "$@" -d "$DB" -f match_tags.sql
+psql -X -q -v ON_ERROR_STOP=1 "$@" -d "$DB" -f booked_courts.sql
 ./concurrency.sh "$@" -d "$DB"
 ./concurrency_booking.sh "$@" -d "$DB"
 ./upgrade_0009.sh "$@"
